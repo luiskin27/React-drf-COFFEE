@@ -102,3 +102,27 @@
 .back-btn:hover {
   background: #00704a;
 }
+
+button {
+  padding: 10px 20px;
+  border-radius: 30px;
+  border: none;
+  cursor: pointer;
+  margin: 5px;
+}
+
+button:nth-child(1) { 
+  background: #00704a; 
+  color: white; } 
+  
+button:nth-child(2) { 
+  background: #00704a; 
+  color: white; } 
+
+
+
+
+
+
+
+

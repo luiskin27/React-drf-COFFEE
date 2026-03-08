@@ -18,7 +18,7 @@ const Header = () => {
 <nav className="nav">
   <a href="/" className="nav-link">Главная</a>
   <a href="/recipes" className="nav-link">Рецепты</a>
-  <a href="https://forms.gle/ВАШ_ССЫЛКА_НА_FORM" target="_blank" className="nav-link quiz-btn">
+  <a href="https://docs.google.com/forms/d/e/1FAIpQLSebTe2g7R5YEiJs9HZHzOpgESSjZ3nDPOvm4VNWIEzUJGgVxQ/viewform?usp=dialog" target="_blank" className="nav-link quiz-btn">
     Quiz
   </a>
   <a href="/#recipes" className="nav-link">Добавить рецепт</a>

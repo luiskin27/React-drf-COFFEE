@@ -16,12 +16,12 @@ export const fetchRecipes = createAsyncThunk(
 const recipeSlice = createSlice({
   name: 'recipes',
   
-  // ← Вот здесь замена: старый initialState → новый с localStorage
   initialState: {
-    items: JSON.parse(localStorage.getItem('baristaRecipes')) || [],  // загружаем сохранённые рецепты
-    status: 'succeeded',   // сразу считаем, что данные загружены (можно оставить 'idle', если хочешь)
+    items: JSON.parse(localStorage.getItem('baristaRecipes')) || [],
+    status: 'succeeded',
     error: null,
-    selectedRecipe: null
+    selectedRecipe: null,
+    editingRecipe: null   // ← НОВОЕ ПОЛЕ — здесь будет рецепт, который сейчас редактируется
   },
 
   reducers: {
@@ -41,8 +41,6 @@ const recipeSlice = createSlice({
         ...action.payload
       };
       state.items.push(newRecipe);
-      
-      // ← Важно! Сохраняем изменения в localStorage после добавления
       localStorage.setItem('baristaRecipes', JSON.stringify(state.items));
     },
     
@@ -50,13 +48,23 @@ const recipeSlice = createSlice({
       const index = state.items.findIndex(r => r.id === action.payload.id);
       if (index !== -1) {
         state.items[index] = action.payload;
-        localStorage.setItem('baristaRecipes', JSON.stringify(state.items)); // сохраняем
+        localStorage.setItem('baristaRecipes', JSON.stringify(state.items));
       }
+      state.editingRecipe = null;  // ← закрываем режим редактирования после сохранения
     },
     
     deleteRecipe: (state, action) => {
       state.items = state.items.filter(r => r.id !== action.payload);
-      localStorage.setItem('baristaRecipes', JSON.stringify(state.items)); // сохраняем
+      localStorage.setItem('baristaRecipes', JSON.stringify(state.items));
+    },
+
+    // НОВЫЕ редьюсеры для редактирования
+    startEditRecipe: (state, action) => {
+       state.editingRecipe = action.payload;
+    },
+
+    cancelEdit: (state) => {
+      state.editingRecipe = null;  // сбрасываем режим редактирования
     }
   },
 
@@ -68,8 +76,6 @@ const recipeSlice = createSlice({
       .addCase(fetchRecipes.fulfilled, (state, action) => {
         state.status = 'succeeded';
         state.items = action.payload;
-        // Можно также сохранить в localStorage после загрузки из json, если нужно
-        // localStorage.setItem('baristaRecipes', JSON.stringify(state.items));
       })
       .addCase(fetchRecipes.rejected, (state, action) => {
         state.status = 'failed';
@@ -83,7 +89,9 @@ export const {
   clearSelected, 
   addRecipe, 
   updateRecipe, 
-  deleteRecipe 
+  deleteRecipe,
+  startEditRecipe,     
+  cancelEdit
 } = recipeSlice.actions;
 
 export default recipeSlice.reducer;
