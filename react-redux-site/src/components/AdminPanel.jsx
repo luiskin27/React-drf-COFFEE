@@ -1,176 +1,222 @@
 // src/components/AdminPanel.jsx
+import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useState, useEffect } from 'react';
-import { addRecipe, updateRecipe, cancelEdit } from '../features/recipe/recipeSlice';
-import { useNavigate } from 'react-router-dom';
-
+import { addRecipeToBackend, updateRecipeOnBackend, deleteRecipeFromBackend, cancelEdit, fetchRecipes } from '../features/recipe/recipeSlice';
 import '../styles/admin.css';
 
-const AdminPanel = ({ recipeId = null, isEditing = false }) => {
+const AdminPanel = () => {
   const dispatch = useDispatch();
-  const navigate = useNavigate();
+  const editingRecipe = useSelector((state) => state.recipes.editingRecipe);
+  
+  const [formData, setFormData] = useState({
+    name: '',
+    image: '',
+    grains: '',
+    milk: '',
+    temperature: '',
+    ingredients: '',
+    steps: ''
+  });
 
-  // Находим рецепт:
-  // - если есть recipeId (с отдельной страницы /edit/:id) — ищем по id в items
-  // - если нет — берём из Redux (editingRecipe), если редактирование через старый способ
-  const recipe = recipeId 
-    ? useSelector(state => state.recipes.items.find(r => r.id === Number(recipeId)))
-    : useSelector(state => state.recipes.editingRecipe);
-
-  const [name, setName] = useState('');
-  const [image, setImage] = useState('');
-  const [grains, setGrains] = useState('');
-  const [milk, setMilk] = useState('');
-  const [temperature, setTemperature] = useState('');
-  const [ingredients, setIngredients] = useState('');
-  const [steps, setSteps] = useState('');
-
-  // Заполняем форму данными рецепта
   useEffect(() => {
-    if (recipe) {
-      setName(recipe.name || '');
-      setImage(recipe.image || '');
-      setGrains(recipe.grains || '');
-      setMilk(recipe.milk || '');
-      setTemperature(recipe.temperature || '');
-      setIngredients(recipe.ingredients?.join('\n') || '');
-      setSteps(recipe.steps?.join('\n') || '');
-    } else if (!isEditing) {
-      // Очищаем, если это добавление
-      setName('');
-      setImage('');
-      setGrains('');
-      setMilk('');
-      setTemperature('');
-      setIngredients('');
-      setSteps('');
+    if (editingRecipe) {
+      setFormData({
+        name: editingRecipe.name || '',
+        image: editingRecipe.image || '',
+        grains: editingRecipe.grains || '',
+        milk: editingRecipe.milk || '',
+        temperature: editingRecipe.temperature || '',
+        ingredients: Array.isArray(editingRecipe.ingredients) 
+          ? editingRecipe.ingredients.join('\n') 
+          : '',
+        steps: Array.isArray(editingRecipe.steps) 
+          ? editingRecipe.steps.join('\n') 
+          : ''
+      });
     }
-  }, [recipe, isEditing]);
+  }, [editingRecipe]);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (!name.trim() || !image.trim()) {
-      alert('Название и URL картинки обязательны!');
-      return;
-    }
-
-    const recipeData = {
-      name: name.trim(),
-      image: image.trim(),
-      grains: grains.trim(),
-      milk: milk.trim(),
-      temperature: temperature.trim(),
-      ingredients: ingredients.split('\n').map(line => line.trim()).filter(Boolean),
-      steps: steps.split('\n').map(line => line.trim()).filter(Boolean),
-    };
-
-    if (isEditing && recipe) {
-      // Обновляем существующий рецепт
-      dispatch(updateRecipe({ ...recipeData, id: recipe.id }));
-      alert('Рецепт обновлён!');
-      navigate('/recipes'); // возвращаем на список рецептов
-    } else {
-      // Добавляем новый
-      dispatch(addRecipe(recipeData));
-      alert('Рецепт добавлен!');
-      navigate('/recipes');
-    }
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
+
+  const handleSubmit = async (e) => {
+  e.preventDefault();
+  
+  console.log('=== НАЧАЛО ДОБАВЛЕНИЯ ===');
+  console.log('Форма отправлена');
+  console.log('Режим editingRecipe:', editingRecipe);
+  console.log('Данные формы:', formData);
+  
+  const recipeData = {
+    name: formData.name,
+    image: formData.image,
+    grains: formData.grains,
+    milk: formData.milk,
+    temperature: formData.temperature,
+    ingredients: formData.ingredients.split('\n').filter(item => item.trim()),
+    steps: formData.steps.split('\n').filter(item => item.trim())
+  };
+  
+  console.log('Данные для отправки:', recipeData);
+  
+  // В handleSubmit - при добавлении НЕ должно быть id
+if (editingRecipe) {
+  // Обновление - есть id
+  await dispatch(updateRecipeOnBackend({ ...recipeData, id: editingRecipe.id })).unwrap();
+} else {
+  // Добавление - НЕТ id
+  await dispatch(addRecipeToBackend(recipeData)).unwrap();
+}if (editingRecipe) {
+    console.log('Режим ОБНОВЛЕНИЯ');
+    const result = await dispatch(updateRecipeOnBackend({ 
+      ...recipeData, 
+      id: editingRecipe.id 
+    }));
+    console.log('Результат обновления:', result);
+    if (result.payload) {
+      alert('Рецепт обновлен!');
+    } else {
+      alert('Ошибка обновления!');
+    }
+  } else {
+    console.log('Режим ДОБАВЛЕНИЯ');
+    const result = await dispatch(addRecipeToBackend(recipeData));
+    console.log('Результат добавления:', result);
+    
+    if (result.payload) {
+      alert('Рецепт добавлен!');
+      // Очищаем форму
+      setFormData({
+        name: '',
+        image: '',
+        grains: '',
+        milk: '',
+        temperature: '',
+        ingredients: '',
+        steps: ''
+      });
+    } else {
+      alert('Ошибка добавления! Смотри консоль');
+      console.error('Ошибка:', result.error);
+    }
+  }
+  
+  // Перезагружаем список рецептов
+  console.log('Перезагружаю список рецептов');
+  dispatch(fetchRecipes());
+  dispatch(cancelEdit());
+};
 
   const handleCancel = () => {
     dispatch(cancelEdit());
-    navigate('/recipes');
+  };
+
+  const handleDelete = async () => {
+    if (editingRecipe && window.confirm('Удалить рецепт?')) {
+      await dispatch(deleteRecipeFromBackend(editingRecipe.id));
+      alert('Рецепт удален!');
+      dispatch(fetchRecipes());
+      dispatch(cancelEdit());
+    }
   };
 
   return (
-    <section className="admin container">
-      <h2>{isEditing ? 'Редактировать рецепт' : 'Добавить новый рецепт для тренировки'}</h2>
-
+    <div className="admin">
+      <h2>{editingRecipe ? 'Редактировать рецепт' : 'Добавить новый рецепт'}</h2>
+      
       <form onSubmit={handleSubmit}>
         <div className="form-group">
-          <label>Название рецепта *</label>
-          <input
-            type="text"
-            placeholder="Например: Flat White"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
+          <label>Название напитка</label>
+          <input 
+            type="text" 
+            name="name" 
+            value={formData.name} 
+            onChange={handleChange} 
+            required 
           />
         </div>
 
         <div className="form-group">
-          <label>URL картинки *</label>
-          <input
-            type="url"
-            placeholder="https://images.unsplash.com/..."
-            value={image}
-            onChange={(e) => setImage(e.target.value)}
-            required
+          <label>URL изображения</label>
+          <input 
+            type="url" 
+            name="image" 
+            value={formData.image} 
+            onChange={handleChange} 
+            required 
           />
+          <small style={{ color: '#666' }}>Пример: https://images.unsplash.com/photo-1558160074-4d7d8bdf4256?w=400</small>
         </div>
 
         <div className="form-group">
-          <label>Зерна / основа</label>
-          <input
-            type="text"
-            placeholder="100% арабика, средняя обжарка"
-            value={grains}
-            onChange={(e) => setGrains(e.target.value)}
+          <label>Зерно / Матча</label>
+          <textarea 
+            name="grains" 
+            value={formData.grains} 
+            onChange={handleChange} 
+            required 
           />
         </div>
 
         <div className="form-group">
           <label>Молоко</label>
-          <input
-            type="text"
-            placeholder="Цельное коровье 3.2% / овсяное"
-            value={milk}
-            onChange={(e) => setMilk(e.target.value)}
+          <textarea 
+            name="milk" 
+            value={formData.milk} 
+            onChange={handleChange} 
+            required 
           />
         </div>
 
         <div className="form-group">
-          <label>Ключевые температуры</label>
-          <input
-            type="text"
-            placeholder="Эспрессо 92–94 °C, молоко 60–65 °C"
-            value={temperature}
-            onChange={(e) => setTemperature(e.target.value)}
+          <label>Температура</label>
+          <textarea 
+            name="temperature" 
+            value={formData.temperature} 
+            onChange={handleChange} 
+            required 
           />
         </div>
 
         <div className="form-group">
           <label>Ингредиенты (каждый с новой строки)</label>
-          <textarea
-            placeholder="18 г кофе\n60 мл воды\n150 мл молока"
-            value={ingredients}
-            onChange={(e) => setIngredients(e.target.value)}
-            rows={5}
+          <textarea 
+            name="ingredients" 
+            value={formData.ingredients}
+            onChange={handleChange} 
+            required 
+            rows="5"
           />
         </div>
 
         <div className="form-group">
           <label>Шаги приготовления (каждый с новой строки)</label>
-          <textarea
-            placeholder="1. Приготовить эспрессо\n2. Взбить молоко до 65 °C\n3. Собрать в чашку"
-            value={steps}
-            onChange={(e) => setSteps(e.target.value)}
-            rows={8}
+          <textarea 
+            name="steps" 
+            value={formData.steps}
+            onChange={handleChange} 
+            required 
+            rows="5"
           />
         </div>
 
-        <div className="buttons" style={{ display: 'flex', gap: '20px', justifyContent: 'center', marginTop: '30px' }}>
-          <button type="submit">
-            {isEditing ? 'Сохранить изменения' : 'Добавить рецепт'}
-          </button>
-
-          <button type="button" onClick={handleCancel} style={{ background: '#ccc', color: '#333' }}>
-            Отмена
-          </button>
+        <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
+          <button type="submit">{editingRecipe ? 'Обновить' : 'Добавить'}</button>
+          {editingRecipe && (
+            <>
+              <button type="button" onClick={handleCancel} style={{ backgroundColor: '#6c757d' }}>
+                Отмена
+              </button>
+              <button type="button" onClick={handleDelete} style={{ backgroundColor: '#dc3545' }}>
+                Удалить
+              </button>
+            </>
+          )}
         </div>
       </form>
-    </section>
+    </div>
   );
 };
 
